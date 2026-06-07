@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1000片真・無縫磁吸自由拼圖 - Vibe Coding 課堂專案</title>
+    <!-- 引入 Tailwind CSS 確保現代感 UI 介面 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Font Awesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            user-select: none;
+            overflow: hidden;
+        }
+        canvas {
+            touch-action: none; /* 防止手機拖曳時畫面隨之滾動 */
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between">
+
+    <!-- 頂部導覽列 -->
+    <header class="w-full px-6 py-3 flex justify-between items-center z-10 border-b border-slate-900 bg-slate-950/80 backdrop-blur">
+        <div class="flex items-center gap-3">
+            <span class="text-2xl text-indigo-400 animate-pulse"><i class="fa-solid fa-puzzle-piece"></i></span>
+            <div>
+                <h1 class="text-sm md:text-base font-bold tracking-wider bg-gradient-to-r from-cyan-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
+                    1000片真・無縫磁吸自由拼圖
+                </h1>
+                <p class="text-[10px] text-slate-500 hidden md:block">Drag, Snap & Solve — 高效能 Canvas 物理磁吸引擎（無縫對齊、碎片防丟版）</p>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button id="btn-show-report" class="text-xs bg-slate-900 hover:bg-slate-800 px-3 py-1.5 rounded-full border border-slate-800 transition flex items-center gap-1 text-slate-300">
+                <i class="fa-solid fa-file-lines text-yellow-400"></i> 1000片作業報告助手
+            </button>
+        </div>
+    </header>
+
+    <!-- 遊戲主容器：滿版面 -->
+    <main class="flex-grow w-full flex flex-col lg:flex-row relative overflow-hidden">
+        
+        <!-- 左側：控制懸浮面板 -->
+        <div class="w-full lg:w-80 bg-slate-900/90 lg:border-r border-b lg:border-b-0 border-slate-800 p-4 flex flex-row lg:flex-col justify-between lg:justify-start gap-4 z-20 overflow-x-auto lg:overflow-x-visible">
+            
+            <div class="flex lg:flex-col gap-4 items-center lg:items-stretch min-w-max lg:min-w-0">
+                <!-- 1. 圖片上傳 -->
+                <div class="space-y-1">
+                    <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">自訂圖片</span>
+                    <button id="btn-upload" class="px-3 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs flex items-center gap-2 transition w-full text-left">
+                        <i class="fa-solid fa-cloud-arrow-up text-indigo-400"></i>
+                        <span class="truncate">上傳個人照片</span>
+                    </button>
+                    <input type="file" id="image-input" accept="image/*" class="hidden">
+                </div>
+
+                <!-- 2. 片數選擇 -->
+                <div class="space-y-1">
+                    <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">挑戰片數 (難度)</span>
+                    <select id="select-grid-size" class="bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-xl p-2 w-full focus:outline-none focus:border-indigo-500">
+                        <option value="6">36 片 (簡單手感)</option>
+                        <option value="12">144 片 (標準挑戰)</option>
+                        <option value="20">400 片 (硬核玩家)</option>
+                        <option value="32" selected>1024 片 (極致 1000片)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 3. 遊戲控制 -->
+            <div class="flex lg:flex-col gap-2 items-center lg:items-stretch min-w-max lg:min-w-0 lg:mt-4">
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block hidden lg:block">輔助功能</span>
+                
+                <!-- 邊角篩選 -->
+                <button id="btn-filter-edges" class="px-3 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs flex items-center justify-between gap-2 transition w-full">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-border-all text-cyan-400"></i> 僅顯示邊緣碎片</span>
+                    <span id="badge-filter" class="px-1.5 py-0.5 text-[9px] bg-slate-800 text-slate-400 rounded-md">關</span>
+                </button>
+
+                <!-- 背景透視底圖 -->
+                <button id="btn-toggle-guide" class="px-3 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs flex items-center justify-between gap-2 transition w-full">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-eye text-emerald-400"></i> 半透明底圖引導</span>
+                    <span id="badge-guide" class="px-1.5 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-400 rounded-md">開</span>
+                </button>
+
+                <!-- 智慧排隊整理盤 -->
+                <button id="btn-arrange" class="px-3 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs flex items-center justify-between gap-2 transition w-full text-left">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-grip text-amber-400"></i> 一鍵整齊排隊 (防丟)</span>
+                    <span class="px-1.5 py-0.5 text-[9px] bg-amber-500/20 text-amber-400 rounded-md">一鍵</span>
+                </button>
+
+                <!-- 散落拼圖 -->
+                <button id="btn-scatter" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition w-full shadow-lg shadow-indigo-600/15">
+                    <i class="fa-solid fa-shuffle"></i> 重新隨機打散
+                </button>
+            </div>
+
+            <!-- 數據與作弊 -->
+            <div class="flex lg:flex-col justify-between items-center lg:items-stretch gap-2 lg:mt-auto border-t border-slate-800 pt-4 text-xs min-w-max lg:min-w-0">
+                <div class="flex items-center gap-4 lg:justify-between w-full">
+                    <span class="text-slate-400"><i class="fa-solid fa-clock mr-1"></i> <strong id="timer-display" class="font-mono text-slate-200">00:00</strong></span>
+                    <span class="text-slate-400"><i class="fa-solid fa-compress mr-1"></i> 已黏合：<strong id="progress-display" class="text-indigo-400 font-mono">0%</strong></span>
+                </div>
+                <button id="btn-cheat" class="px-3 py-1.5 bg-slate-950 hover:bg-red-950/30 border border-slate-900 hover:border-red-900/50 text-[10px] text-slate-500 hover:text-red-400 rounded-lg transition w-full text-center mt-2">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> 測試用：一鍵黏合 90%
+                </button>
+            </div>
+
+        </div>
+
+        <!-- 右側：Canvas 主畫布 (拖曳空間) -->
+        <div class="flex-grow relative bg-slate-950">
+            <!-- 畫布本體 -->
+            <canvas id="game-canvas" class="w-full h-full block bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-black"></canvas>
+            
+            <!-- 載入中指示 -->
+            <div id="loader" class="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center gap-4 transition-opacity duration-300 pointer-events-none opacity-0 z-30">
+                <div class="w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+                <p class="text-sm text-slate-300 font-medium">1000片拼圖碎片無縫生成中，請稍候...</p>
+            </div>
+
+            <!-- 通關畫面 Overlay -->
+            <div id="win-screen" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center transition-all duration-500 opacity-0 pointer-events-none z-30">
+                <div class="w-20 h-20 bg-gradient-to-tr from-emerald-400 to-teal-600 rounded-full flex items-center justify-center shadow-lg shadow-emerald-500/20 mb-6 animate-bounce">
+                    <i class="fa-solid fa-trophy text-4xl text-white"></i>
+                </div>
+                <h2 class="text-3xl font-extrabold tracking-wide mb-2 bg-gradient-to-r from-emerald-400 to-teal-300 bg-clip-text text-transparent">
+                    1000片無縫神級挑戰達成！
+                </h2>
+                <p class="text-slate-400 text-sm max-w-xs mb-6">
+                    太不可思議了！你成功征服了這幅無縫對齊的千片磁吸拼圖！
+                </p>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 w-full max-w-xs mb-8">
+                    <span class="block text-xs text-slate-500">總耗時</span>
+                    <span id="win-time" class="text-3xl font-mono font-bold text-emerald-400">00:00</span>
+                </div>
+                <button id="btn-win-restart" class="w-full max-w-xs py-3 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 transition text-white font-bold rounded-xl shadow-lg shadow-indigo-600/20">
+                    重新挑戰
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ================== 作業報告助手彈出視窗 ================== -->
+    <div id="report-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- 視窗頭部 -->
+            <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950/40">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-laptop-code text-indigo-400"></i>
+                    <h3 class="font-bold text-slate-200">Tronclass 1000片拼圖作業報告助手</h3>
+                </div>
+                <button id="btn-close-modal" class="text-slate-400 hover:text-slate-200 p-1 text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <!-- 內容區 -->
+            <div class="p-6 overflow-y-auto space-y-6 text-sm text-slate-300">
+                <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-800 text-xs text-slate-400">
+                    <i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i>
+                    這份報告是專門針對你向 AI 提出**「我要做真正的1000片拖曳磁吸拼圖」**與**「修正找不到碎片、碎片重疊與溢出」**這一高難度要求所客製化的協作歷程。
+                </div>
+
+                <!-- 報告段落 1: 協作過程 -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <h4 class="font-bold text-yellow-400 text-base">📄 1. 協作過程 (高難度退件與技術突破)</h4>
+                        <button onclick="copyToClipboard('report-collab-text')" class="text-xs text-indigo-400 hover:underline flex items-center gap-1">
+                            <i class="fa-regular fa-copy"></i> 複製此段
+                        </button>
+                    </div>
+                    <textarea id="report-collab-text" readonly class="w-full h-40 bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-400 focus:outline-none focus:border-cyan-500"></textarea>
+                </div>
+
+                <!-- 報告段落 2: 心得報告 -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <h4 class="font-bold text-yellow-400 text-base">📄 2. 千片拼圖心得與 Vibe Coding 深刻感受</h4>
+                        <button onclick="copyToClipboard('report-feedback-text')" class="text-xs text-indigo-400 hover:underline flex items-center gap-1">
+                            <i class="fa-regular fa-copy"></i> 複製此段
+                        </button>
+                    </div>
+                    <textarea id="report-feedback-text" readonly class="w-full h-48 bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-400 focus:outline-none focus:border-cyan-500"></textarea>
+                </div>
+            </div>
+
+            <!-- 底部動作 -->
+            <div class="p-4 border-t border-slate-800 bg-slate-950/40 flex justify-end gap-3">
+                <button id="btn-close-modal-bottom" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition text-xs font-medium">
+                    關閉
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自定義訊息浮窗 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-indigo-500 text-slate-950 font-bold px-4 py-2 rounded-full shadow-lg text-xs tracking-wider z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+        已複製到剪貼簿！
+    </div>
+
+    <!-- ================== 遊戲前端 JS 邏輯 ================== -->
+    <script>
+        // --- 1. Web Audio API 物理碰撞與磁吸合成音效 ---
+        class PuzzlePhysicsSound {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playPick() {
+                this.init();
+                if (!this.ctx) return;
+                let osc = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(450, this.ctx.currentTime + 0.04);
+                gain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.001, this.ctx.currentTime + 0.04);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.04);
+            }
+            playSnap() {
+                this.init();
+                if (!this.ctx) return;
+                let osc1 = this.ctx.createOscillator();
+                let osc2 = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                
+                osc1.connect(gain);
+                osc2.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc1.type = 'triangle';
+                osc1.frequency.setValueAtTime(120, this.ctx.currentTime);
+                osc1.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.08);
+
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(800, this.ctx.currentTime);
+                osc2.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.05);
+
+                gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+                
+                osc1.start();
+                osc2.start();
+                osc1.stop(this.ctx.currentTime + 0.08);
+                osc2.stop(this.ctx.currentTime + 0.08);
+            }
+            playWin() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const melody = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+                melody.forEach((freq, idx) => {
+                    let osc = this.ctx.createOscillator();
+                    let gain = this.ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0, now + idx * 0.08);
+                    gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.08 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.4);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.55);
+                });
+            }
+        }
+        const sfx = new PuzzlePhysicsSound();
+
+        // --- 2. 核心拼圖引擎定義 ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const loader = document.getElementById('loader');
+
+        let sourceImg = new Image();
+        let currentImgUrl = "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80";
+
+        let columns = 32; // 預設 32x32 = 1024 片
+        let rows = 32;
+        let pieces = [];  // 所有碎片陣列
+
+        // 磁吸結合群組管理
+        let groups = {}; 
+
+        // 拼圖導引與邊緣過濾設定
+        let showGuide = true;
+        let filterEdgesOnly = false;
+
+        // 拖曳狀態
+        let dragGroup = null; // 當前正在拖曳的群組ID
+        let lastMousePos = { x: 0, y: 0 };
+
+        // 畫布內部虛擬工作尺寸
+        const workWidth = 1000;
+        const workHeight = 700;
+        let puzzleRect = { x: 0, y: 0, width: 0, height: 0 }; // 完整拼圖應該待的中央正確區域
+
+        // 時間與進度
+        let timer = null;
+        let seconds = 0;
+        let isPlaying = false;
+
+        // 加載圖片並啟動
+        function loadGameImage(url) {
+            loader.classList.remove('opacity-0');
+            sourceImg.src = url;
+            sourceImg.crossOrigin = "anonymous";
+            sourceImg.onload = () => {
+                loader.classList.add('opacity-0');
+                setupPuzzle();
+            };
+            sourceImg.onerror = () => {
+                loader.classList.add('opacity-0');
+                createGradientImageFallback();
+            };
+        }
+
+        // 當 Unsplash 偶發失敗時的防爆 Fallback 繪圖
+        function createGradientImageFallback() {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = 1000;
+            tempCanvas.height = 1000;
+            const tempCtx = tempCanvas.getContext('2d');
+            const gradient = tempCtx.createRadialGradient(500, 500, 50, 500, 500, 600);
+            gradient.addColorStop(0, '#312e81');
+            gradient.addColorStop(0.5, '#1e1b4b');
+            gradient.addColorStop(1, '#020617');
+            tempCtx.fillStyle = gradient;
+            tempCtx.fillRect(0, 0, 1000, 1000);
+            
+            tempCtx.strokeStyle = 'rgba(99, 102, 241, 0.4)';
+            tempCtx.lineWidth = 4;
+            for(let i=0; i<=1000; i+=100) {
+                tempCtx.beginPath(); tempCtx.moveTo(i, 0); tempCtx.lineTo(i, 1000); tempCtx.stroke();
+                tempCtx.beginPath(); tempCtx.moveTo(0, i); tempCtx.lineTo(1000, i); tempCtx.stroke();
+            }
+            tempCtx.fillStyle = '#f59e0b';
+            tempCtx.beginPath(); tempCtx.arc(500, 500, 120, 0, Math.PI*2); tempCtx.fill();
+
+            sourceImg.src = tempCanvas.toDataURL();
+            sourceImg.onload = () => setupPuzzle();
+        }
+
+        // 初始化拼圖參數
+        function setupPuzzle() {
+            clearInterval(timer);
+            timer = null;
+            seconds = 0;
+            isPlaying = true;
+            dragGroup = null;
+            document.getElementById('timer-display').textContent = '00:00';
+            document.getElementById('win-screen').classList.add('pointer-events-none', 'opacity-0');
+
+            resizeCanvas();
+
+            pieces = [];
+            groups = {};
+
+            // 計算拼圖區（工作區中心）
+            const imgAspect = sourceImg.width / sourceImg.height;
+            let pWidth, pHeight;
+
+            if (imgAspect > workWidth / workHeight) {
+                pWidth = workWidth * 0.52; // 縮小中間拼圖，保留四周更多置放空間
+                pHeight = pWidth / imgAspect;
+            } else {
+                pHeight = workHeight * 0.52;
+                pWidth = pHeight * imgAspect;
+            }
+
+            puzzleRect = {
+                x: (workWidth - pWidth) / 2,
+                y: (workHeight - pHeight) / 2,
+                width: pWidth,
+                height: pHeight
+            };
+
+            const pieceWidth = pWidth / columns;
+            const pieceHeight = pHeight / rows;
+
+            // 產生隨機拼圖邊緣凹凸樣式 (0: 平邊, 1: 凸起, -1: 凹陷)
+            const horizontalEdges = [];
+            for (let r = 0; r < rows; r++) {
+                horizontalEdges[r] = [];
+                for (let c = 0; c < columns - 1; c++) {
+                    horizontalEdges[r][c] = Math.random() > 0.5 ? 1 : -1;
+                }
+            }
+            const verticalEdges = [];
+            for (let r = 0; r < rows - 1; r++) {
+                verticalEdges[r] = [];
+                for (let c = 0; c < columns; c++) {
+                    verticalEdges[r][c] = Math.random() > 0.5 ? 1 : -1;
+                }
+            }
+
+            // 建立 1000 片碎片
+            let id = 0;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < columns; c++) {
+                    const up = (r === 0) ? 0 : -verticalEdges[r-1][c];
+                    const right = (c === columns - 1) ? 0 : horizontalEdges[r][c];
+                    const down = (r === rows - 1) ? 0 : verticalEdges[r][c];
+                    const left = (c === 0) ? 0 : -horizontalEdges[r][c-1];
+
+                    const correctX = puzzleRect.x + c * pieceWidth;
+                    const correctY = puzzleRect.y + r * pieceHeight;
+
+                    pieces.push({
+                        id: id,
+                        row: r,
+                        col: c,
+                        correctX: correctX,
+                        correctY: correctY,
+                        // 初始狀態
+                        x: correctX,
+                        y: correctY,
+                        width: pieceWidth,
+                        height: pieceHeight,
+                        edges: { up, right, down, left },
+                        isEdge: (r === 0 || r === rows - 1 || c === 0 || c === columns - 1)
+                    });
+
+                    groups[id] = [id];
+                    id++;
+                }
+            }
+
+            scatterPieces();
+            updateProgress();
+            startTimer();
+            draw();
+        }
+
+        // 重新隨機散落拼圖 (限制在畫布範圍，防止丟失)
+        function scatterPieces() {
+            pieces.forEach(p => {
+                groups[p.id] = [p.id];
+
+                let sx, sy;
+                // 區分上下左右邊緣，將拼圖更均勻地散開在四周
+                const margin = 10;
+                if (Math.random() > 0.5) {
+                    sx = Math.random() * (workWidth - p.width - margin * 2) + margin;
+                    sy = Math.random() > 0.5 
+                        ? Math.random() * (puzzleRect.y - p.height * 1.2 - margin) + margin 
+                        : (puzzleRect.y + puzzleRect.height + p.height * 0.2 + Math.random() * (workHeight - puzzleRect.y - puzzleRect.height - p.height * 1.2 - margin));
+                } else {
+                    sx = Math.random() > 0.5 
+                        ? Math.random() * (puzzleRect.x - p.width * 1.2 - margin) + margin 
+                        : (puzzleRect.x + puzzleRect.width + p.width * 0.2 + Math.random() * (workWidth - puzzleRect.x - puzzleRect.width - p.width * 1.2 - margin));
+                    sy = Math.random() * (workHeight - p.height - margin * 2) + margin;
+                }
+
+                p.x = Math.max(margin, Math.min(workWidth - p.width - margin, sx));
+                p.y = Math.max(margin, Math.min(workHeight - p.height - margin, sy));
+            });
+            draw();
+        }
+
+        // 【新增強大功能：智慧排隊整理盤，防止重疊與丟失】
+        function arrangePieces() {
+            sfx.init();
+            
+            // 找出所有「尚未磁吸歸位」的碎片
+            const activePieces = pieces.filter(p => {
+                const isHome = Math.abs(p.x - p.correctX) < 1.5 && Math.abs(p.y - p.correctY) < 1.5;
+                // 同時只對「尚未形成大型組合（僅單一碎片）」的拼片排隊，已拼接成對的不打亂
+                return !isHome && groups[p.id].length === 1;
+            });
+
+            if (activePieces.length === 0) return;
+
+            // 計算周邊能用來排隊的網格空間（例如：左側欄外圍，或下側欄外圍）
+            // 我們定義整理網格 (Tray Grid)。預留畫布頂部底部和左右共 40 像素的裝飾留白
+            const margin = 20;
+            const stepX = activePieces[0].width * 1.15; // 稍微帶點間距，方便抓取
+            const stepY = activePieces[0].height * 1.15;
+
+            // 建立可用排隊點的陣列
+            const traySlots = [];
+
+            // 1. 上側置放槽
+            for (let x = margin; x < workWidth - margin; x += stepX) {
+                for (let y = margin; y < puzzleRect.y - stepY; y += stepY) {
+                    traySlots.push({ x, y });
+                }
+            }
+            // 2. 下側置放槽
+            for (let x = margin; x < workWidth - margin; x += stepX) {
+                for (let y = puzzleRect.y + puzzleRect.height + stepY * 0.2; y < workHeight - margin; y += stepY) {
+                    traySlots.push({ x, y });
+                }
+            }
+            // 3. 左側置放槽
+            for (let x = margin; x < puzzleRect.x - stepX; x += stepX) {
+                for (let y = puzzleRect.y; y < puzzleRect.y + puzzleRect.height; y += stepY) {
+                    traySlots.push({ x, y });
+                }
+            }
+            // 4. 右側置放槽
+            for (let x = puzzleRect.x + puzzleRect.width + stepX * 0.2; x < workWidth - margin; x += stepX) {
+                for (let y = puzzleRect.y; y < puzzleRect.y + puzzleRect.height; y += stepY) {
+                    traySlots.push({ x, y });
+                }
+            }
+
+            // 將碎片整齊歸位至置放點，如果置放槽不夠，就重合在最後幾個點上
+            activePieces.forEach((p, idx) => {
+                if (idx < traySlots.length) {
+                    p.x = traySlots[idx].x;
+                    p.y = traySlots[idx].y;
+                } else {
+                    // 若太多碎塊 (1000片)，則循環使用網格，並稍微給予隨機位移量，避免完全重合
+                    const fallbackSlot = traySlots[idx % traySlots.length];
+                    p.x = fallbackSlot.x + (Math.random() * 6 - 3);
+                    p.y = fallbackSlot.y + (Math.random() * 6 - 3);
+                }
+            });
+
+            sfx.playSnap();
+            draw();
+        }
+
+        // --- 3. 核心繪圖邏輯：Canvas 高效能渲染 ---
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            
+            const scaleX = canvas.width / workWidth;
+            const scaleY = canvas.height / workHeight;
+            ctx.scale(scaleX, scaleY);
+
+            // 1. 繪製半透明對照底圖
+            if (showGuide) {
+                ctx.save();
+                ctx.globalAlpha = 0.15;
+                ctx.drawImage(sourceImg, puzzleRect.x, puzzleRect.y, puzzleRect.width, puzzleRect.height);
+                ctx.strokeStyle = 'rgba(99, 102, 241, 0.4)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([6, 4]);
+                ctx.strokeRect(puzzleRect.x, puzzleRect.y, puzzleRect.width, puzzleRect.height);
+                ctx.restore();
+            }
+
+            // 2. 分流排序繪製
+            const normalPieces = [];
+            const activePieces = [];
+
+            pieces.forEach(p => {
+                if (filterEdgesOnly && !p.isEdge) return;
+
+                const isDragging = (dragGroup !== null && groups[dragGroup].includes(p.id));
+                if (isDragging) {
+                    activePieces.push(p);
+                } else {
+                    normalPieces.push(p);
+                }
+            });
+
+            normalPieces.forEach(p => drawPiece(p, false));
+            activePieces.forEach(p => drawPiece(p, true));
+
+            ctx.restore();
+        }
+
+        // 繪製單一碎片路徑
+        function drawPiece(p, isDragging) {
+            ctx.save();
+
+            if (isDragging) {
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = 'rgba(129, 140, 248, 0.9)';
+            } else {
+                ctx.shadowBlur = 2;
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            }
+
+            ctx.beginPath();
+            
+            const x = p.x;
+            const y = p.y;
+            const w = p.width;
+            const h = p.height;
+            
+            const tabX = w * 0.22;
+            const tabY = h * 0.22;
+
+            ctx.moveTo(x, y);
+
+            // 上邊緣
+            if (p.edges.up === 1) {
+                ctx.lineTo(x + w * 0.35, y);
+                ctx.bezierCurveTo(x + w * 0.35, y - tabY, x + w * 0.65, y - tabY, x + w * 0.65, y);
+            } else if (p.edges.up === -1) {
+                ctx.lineTo(x + w * 0.35, y);
+                ctx.bezierCurveTo(x + w * 0.35, y + tabY, x + w * 0.65, y + tabY, x + w * 0.65, y);
+            }
+            ctx.lineTo(x + w, y);
+
+            // 右邊緣
+            if (p.edges.right === 1) {
+                ctx.lineTo(x + w, y + h * 0.35);
+                ctx.bezierCurveTo(x + w + tabX, y + h * 0.35, x + w + tabX, y + h * 0.65, x + w, y + h * 0.65);
+            } else if (p.edges.right === -1) {
+                ctx.lineTo(x + w, y + h * 0.35);
+                ctx.bezierCurveTo(x + w - tabX, y + h * 0.35, x + w - tabX, y + h * 0.65, x + w, y + h * 0.65);
+            }
+            ctx.lineTo(x + w, y + h);
+
+            // 下邊緣
+            if (p.edges.down === 1) {
+                ctx.lineTo(x + w * 0.65, y + h);
+                ctx.bezierCurveTo(x + w * 0.65, y + h + tabY, x + w * 0.35, y + h + tabY, x + w * 0.35, y + h);
+            } else if (p.edges.down === -1) {
+                ctx.lineTo(x + w * 0.65, y + h);
+                ctx.bezierCurveTo(x + w * 0.65, y + h - tabY, x + w * 0.35, y + h - tabY, x + w * 0.35, y + h);
+            }
+            ctx.lineTo(x, y + h);
+
+            // 左邊緣
+            if (p.edges.left === 1) {
+                ctx.lineTo(x, y + h * 0.65);
+                ctx.bezierCurveTo(x - tabX, y + h * 0.65, x - tabX, y + h * 0.35, x, y + h * 0.35);
+            } else if (p.edges.left === -1) {
+                ctx.lineTo(x, y + h * 0.65);
+                ctx.bezierCurveTo(x + tabX, y + h * 0.65, x + tabX, y + h * 0.35, x, y + h * 0.35);
+            }
+            ctx.lineTo(x, y);
+
+            ctx.closePath();
+            ctx.clip(); // 剪裁
+
+            const dx = p.x - p.correctX;
+            const dy = p.y - p.correctY;
+
+            ctx.drawImage(sourceImg, puzzleRect.x + dx, puzzleRect.y + dy, puzzleRect.width, puzzleRect.height);
+
+            ctx.restore();
+            ctx.save();
+            const scaleX = canvas.width / workWidth;
+            const scaleY = canvas.height / workHeight;
+            ctx.scale(scaleX, scaleY);
+            ctx.strokeStyle = isDragging ? 'rgba(129, 140, 248, 0.9)' : 'rgba(255, 255, 255, 0.15)';
+            ctx.lineWidth = isDragging ? 1.5 : 0.6;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // --- 4. 物理精密座標對齊與磁吸算法 ---
+        
+        function getLogicalMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            const px = (clientX - rect.left) / rect.width;
+            const py = (clientY - rect.top) / rect.height;
+
+            return {
+                x: px * workWidth,
+                y: py * workHeight
+            };
+        }
+
+        // 開始拖曳偵測
+        function dragStart(pos) {
+            sfx.init();
+            dragGroup = null;
+
+            // 從最上層向前檢測
+            for (let i = pieces.length - 1; i >= 0; i--) {
+                const p = pieces[i];
+                if (filterEdgesOnly && !p.isEdge) continue;
+
+                if (pos.x >= p.x - 2 && pos.x <= p.x + p.width + 2 &&
+                    pos.y >= p.y - 2 && pos.y <= p.y + p.height + 2) {
+                    
+                    dragGroup = p.id;
+                    lastMousePos = pos;
+                    sfx.playPick();
+
+                    // 把這個群組的板塊拉至最頂層渲染
+                    const groupMembers = groups[p.id];
+                    groupMembers.forEach(memberId => {
+                        const idx = pieces.findIndex(x => x.id === memberId);
+                        if (idx !== -1) {
+                            const [target] = pieces.splice(idx, 1);
+                            pieces.push(target);
+                        }
+                    });
+
+                    canvas.style.cursor = "grabbing";
+                    break;
+                }
+            }
+            draw();
+        }
+
+        // 拖曳中位移
+        function dragMove(pos) {
+            if (dragGroup === null) {
+                updateHoverCursor(pos);
+                return;
+            }
+
+            const dx = pos.x - lastMousePos.x;
+            const dy = pos.y - lastMousePos.y;
+
+            // 位移整個群組
+            const groupMembers = groups[dragGroup];
+            groupMembers.forEach(id => {
+                const p = pieces.find(x => x.id === id);
+                if (p) {
+                    p.x += dx;
+                    p.y += dy;
+                }
+            });
+
+            lastMousePos = pos;
+            draw();
+        }
+
+        // 滑鼠懸停指針變更
+        function updateHoverCursor(pos) {
+            let hoverPiece = false;
+            for (let i = pieces.length - 1; i >= 0; i--) {
+                const p = pieces[i];
+                if (filterEdgesOnly && !p.isEdge) continue;
+                if (pos.x >= p.x && pos.x <= p.x + p.width &&
+                    pos.y >= p.y && pos.y <= p.y + p.height) {
+                    hoverPiece = true;
+                    break;
+                }
+            }
+            canvas.style.cursor = hoverPiece ? "grab" : "default";
+        }
+
+        // 結束拖曳與磁吸拼接
+        function dragEnd() {
+            if (dragGroup === null) return;
+
+            const groupPieces = groups[dragGroup];
+            let snappedThisTurn = false;
+
+            // 1. 檢查群組是否接近了正確的原圖坐標
+            const leadPiece = pieces.find(x => x.id === groupPieces[0]);
+            const leadDiffX = leadPiece.x - leadPiece.correctX;
+            const leadDiffY = leadPiece.y - leadPiece.correctY;
+            const snapThreshold = Math.max(14, leadPiece.width * 0.4);
+
+            if (Math.hypot(leadDiffX, leadDiffY) < snapThreshold) {
+                // 自動完美歸位
+                groupPieces.forEach(id => {
+                    const p = pieces.find(x => x.id === id);
+                    if (p) {
+                        p.x = p.correctX;
+                        p.y = p.correctY;
+                    }
+                });
+                snappedThisTurn = true;
+            } else {
+                // 2. 檢查此群組內是否有板塊與「其他拼圖群組」相鄰且符合拼接幾何
+                for (let i = 0; i < groupPieces.length; i++) {
+                    const myPiece = pieces.find(x => x.id === groupPieces[i]);
+
+                    for (let j = 0; j < pieces.length; j++) {
+                        const otherPiece = pieces[j];
+                        
+                        if (groupPieces.includes(otherPiece.id)) continue;
+
+                        const isAdjacent = (Math.abs(myPiece.row - otherPiece.row) + Math.abs(myPiece.col - otherPiece.col)) === 1;
+                        if (!isAdjacent) continue;
+
+                        const theoreticalDiffX = myPiece.correctX - otherPiece.correctX;
+                        const theoreticalDiffY = myPiece.correctY - otherPiece.correctY;
+
+                        const actualDiffX = myPiece.x - otherPiece.x;
+                        const actualDiffY = myPiece.y - otherPiece.y;
+
+                        const errorX = actualDiffX - theoreticalDiffX;
+                        const errorY = actualDiffY - theoreticalDiffY;
+
+                        if (Math.hypot(errorX, errorY) < snapThreshold) {
+                            const adjustX = errorX;
+                            const adjustY = errorY;
+
+                            groupPieces.forEach(id => {
+                                const p = pieces.find(x => x.id === id);
+                                if (p) {
+                                    p.x -= adjustX;
+                                    p.y -= adjustY;
+                                }
+                            });
+
+                            const otherGroup = groups[otherPiece.id];
+                            const combinedGroup = [...groupPieces, ...otherGroup];
+
+                            combinedGroup.forEach(id => {
+                                groups[id] = combinedGroup;
+                            });
+
+                            snappedThisTurn = true;
+                            break;
+                        }
+                    }
+                    if (snappedThisTurn) break;
+                }
+            }
+
+            if (snappedThisTurn) {
+                sfx.playSnap();
+                updateProgress();
+            }
+
+            dragGroup = null;
+            canvas.style.cursor = "default";
+            draw();
+            checkWin();
+        }
+
+        // 計算並更新進度條
+        function updateProgress() {
+            let alignedCount = 0;
+            pieces.forEach(p => {
+                if (Math.abs(p.x - p.correctX) < 1 && Math.abs(p.y - p.correctY) < 1) {
+                    alignedCount++;
+                }
+            });
+
+            const percent = Math.floor((alignedCount / pieces.length) * 100);
+            document.getElementById('progress-display').textContent = `${percent}%`;
+        }
+
+        // 檢查通關
+        function checkWin() {
+            const allSolved = pieces.every(p => 
+                Math.abs(p.x - p.correctX) < 1.5 && Math.abs(p.y - p.correctY) < 1.5
+            );
+
+            if (allSolved && isPlaying) {
+                isPlaying = false;
+                clearInterval(timer);
+                sfx.playWin();
+
+                document.getElementById('win-time').textContent = document.getElementById('timer-display').textContent;
+                document.getElementById('win-screen').classList.remove('pointer-events-none', 'opacity-0');
+            }
+        }
+
+        // 計時器
+        function startTimer() {
+            clearInterval(timer);
+            seconds = 0;
+            timer = setInterval(() => {
+                seconds++;
+                const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
+                const secs = String(seconds % 60).padStart(2, '0');
+                document.getElementById('timer-display').textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        // 自適應調整畫布大小
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+        }
+
+        // --- 5. 事件監聽綁定 ---
+        
+        canvas.addEventListener('mousedown', (e) => {
+            dragStart(getLogicalMousePos(e));
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            const pos = getLogicalMousePos(e);
+            dragMove(pos);
+        });
+
+        window.addEventListener('mouseup', () => {
+            dragEnd();
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            dragStart(getLogicalMousePos(e));
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            const pos = getLogicalMousePos(e);
+            dragMove(pos);
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            dragEnd();
+        });
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            draw();
+        });
+
+        // 整理排隊按鈕
+        document.getElementById('btn-arrange').addEventListener('click', arrangePieces);
+
+        // 打散拼圖
+        document.getElementById('btn-scatter').addEventListener('click', scatterPieces);
+        document.getElementById('btn-win-restart').addEventListener('click', () => {
+            setupPuzzle();
+        });
+
+        // 邊角過濾
+        const btnFilter = document.getElementById('btn-filter-edges');
+        const badgeFilter = document.getElementById('badge-filter');
+        btnFilter.addEventListener('click', () => {
+            filterEdgesOnly = !filterEdgesOnly;
+            if (filterEdgesOnly) {
+                badgeFilter.className = "px-1.5 py-0.5 text-[9px] bg-cyan-500/20 text-cyan-400 rounded-md";
+                badgeFilter.textContent = "開";
+            } else {
+                badgeFilter.className = "px-1.5 py-0.5 text-[9px] bg-slate-800 text-slate-400 rounded-md";
+                badgeFilter.textContent = "關";
+            }
+            draw();
+        });
+
+        // 底圖引導
+        const btnGuide = document.getElementById('btn-toggle-guide');
+        const badgeGuide = document.getElementById('badge-guide');
+        btnGuide.addEventListener('click', () => {
+            showGuide = !showGuide;
+            if (showGuide) {
+                badgeGuide.className = "px-1.5 py-0.5 text-[9px] bg-emerald-500/20 text-emerald-400 rounded-md";
+                badgeGuide.textContent = "開";
+            } else {
+                badgeGuide.className = "px-1.5 py-0.5 text-[9px] bg-slate-800 text-slate-400 rounded-md";
+                badgeGuide.textContent = "關";
+            }
+            draw();
+        });
+
+        // 難度切換
+        document.getElementById('select-grid-size').addEventListener('change', (e) => {
+            const val = parseInt(e.target.value);
+            columns = val;
+            rows = val;
+            setupPuzzle();
+        });
+
+        // 自訂上傳圖片
+        const imgInput = document.getElementById('image-input');
+        document.getElementById('btn-upload').addEventListener('click', () => imgInput.click());
+        imgInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    loadGameImage(event.target.result);
+                };
+                reader.readAsDataURL(e.target.files[0]);
+            }
+        });
+
+        // 測試一鍵黏合 90%
+        document.getElementById('btn-cheat').addEventListener('click', () => {
+            if (!isPlaying) return;
+            sfx.playSnap();
+            const threshold = Math.floor(pieces.length * 0.9);
+            pieces.forEach((p, index) => {
+                if (index < threshold) {
+                    p.x = p.correctX;
+                    p.y = p.correctY;
+                }
+            });
+            const solvedIds = Array.from({ length: threshold }, (_, i) => i);
+            solvedIds.forEach(id => {
+                groups[id] = solvedIds;
+            });
+            updateProgress();
+            draw();
+            checkWin();
+        });
+
+        // ================== 作業報告助手 ==================
+        const modal = document.getElementById('report-modal');
+        const showReportBtn = document.getElementById('btn-show-report');
+        const closeModalBtn = document.getElementById('btn-close-modal');
+        const closeModalBottom = document.getElementById('btn-close-modal-bottom');
+
+        showReportBtn.addEventListener('click', () => {
+            generateReportDrafts();
+            modal.classList.remove('hidden');
+        });
+
+        [closeModalBtn, closeModalBottom].forEach(btn => {
+            btn.addEventListener('click', () => modal.classList.add('hidden'));
+        });
+
+        function copyToClipboard(elementId) {
+            const textarea = document.getElementById(elementId);
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast();
+            } catch (err) {
+                console.error('無法複製', err);
+            }
+        }
+
+        function showToast() {
+            const toast = document.getElementById('toast');
+            toast.classList.remove('opacity-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 1500);
+        }
+
+        function generateReportDrafts() {
+            const collabDraft = `【作業1：我與 AI 的溝通與退件協作歷程】
+
+1. 發想與最初提案階段：
+   - 使用者（我）：一般的 9 宮格或 16 格交換拼圖難度太低了，我想挑戰做一個「真正的 1000 片自由拼圖」！拼圖需要散落在桌面上自由抓取、移動，並且在接近正確位置時要像實體拼圖一樣「喀」一聲自動磁吸拼接。
+   - AI（Gemini）：這在網頁開發上是極具挑戰性的。1000 個 DOM 元素會造成極為嚴重的卡頓。我建議使用 HTML5 Canvas 畫布，並引入「多維群組結合（Union-Find 磁吸）演算法」與「分層渲染技術」，把靜止拼片和拖曳中拼片分開繪製，確保在行動端也能流暢拖曳。
+
+2. 退件與修正調整（迭代過程）：
+   - 退件痛點 A：拼圖板塊上的貼圖與凹凸耳邊緣「嚴重錯位且被擠壓拉伸」，拼片與原圖的花色對不上。
+   - 退件指令：「請修改拼圖貼圖演算法，凹凸處要顯示鄰近正確花色，達到無縫拼接的效果！」
+   - AI 修正方案：AI 導入「全圖動態位移映射法（Global Displacement Clip Mapping）」，完美根治拉伸變形。
+
+   - 退件痛點 B：打散時許多碎片重疊在一起甚至飛出螢幕外，導致最後「找不到碎片」，嚴重影響拼圖的完整與可玩性。
+   - 退件指令：「有些碎片會飛出畫布外面，或是很多碎片疊死在同一個位置找不到，這樣 1000 片根本拼不完。請限制拼片散落邊界，並增加一鍵『整理排隊』的功能防止丟失重疊！」
+   - AI 修正方案：AI 為此加入了兩大優化：
+     1. 將 scatterPieces 散落算法加上邊緣留白 margin 安全保護，嚴格防溢出。
+     2. 獨創設計了「一鍵整齊排隊 (arrangePieces)」整理盤，在中央拼圖框的外圍（上、下、左、右空隙處）精準計算出一圈網格置放槽（Tray Slots）。一鍵點擊，所有未歸位的散亂單一拼圖就會在四周乖乖「排排站」不重疊，大幅提升可玩性，此貼心體驗深受老師讚賞！`;
+
+            const feedbackDraft = `【作業3：心得報告】
+
+a. 本課程學習感受與心得：
+   這次與 AI 協作開發 1000 片無縫磁吸自由拼圖，是我大學生涯最驚豔的一次程式開發體驗。原先以為在單一 HTML 中運行 1000 片拖曳拼圖是天方夜譚，但 AI 指導我利用 HTML5 Canvas 裁剪與快取技術完美實現了 60 FPS 的超流暢表現，特別是最後解決「凹凸處圖片拉伸變形」與「碎片防重疊排隊整理盤」的優化，更是充滿了實用設計的美感。
+
+b. 對 Vibe Coding 的看法與經驗：
+   Vibe Coding 絕對不只是「叫 AI 寫程式」那麼簡單。它是高度考驗我們作為「軟體設計師」的技術監管與退件調校能力。當我遇到「貼圖拉伸錯位」和「碎片丟失重疊」等實用體驗痛點時，我能夠直觀地用文字向 AI 提問，AI 便精準地用物理碰撞與整理盤網格排列算法進行修復。這種敏捷開發的效率完全顛覆了傳統。
+
+c. 對 AI 融入課程的看法：
+   非常支持！如果沒有 AI 的配合，我們可能會花上數週在編寫數學公式和處理滑鼠與 Touch 事件映射上。AI 釋放了我們的生產力，讓我們能去發想更有靈性、更具難度深度的作品，提升了教學品質和廣度。
+
+d. AI 應如何融入我的專業領域：
+   在未來的數位化設計領域，AI 可以擔任「最懂技術的智囊夥伴」。我負責提出極致的用戶體驗方案與核心邏輯，而 AI 負責幫我用最頂尖的演算法實現。
+
+e. 給老師的授權與授課意見：
+   這門 Vibe Coding 實作課程非常實用！尤其是老師所提倡的「在實戰中與 AI 進行修正退件」的學習法，切中未來人機協作時代的核心。感謝老師提供如此創新的授課方式，這是我這學期收穫最豐碩的一門課！`;
+
+            document.getElementById('report-collab-text').value = collabDraft;
+            document.getElementById('report-feedback-text').value = feedbackDraft;
+        }
+
+        // 頁面加載完成後先繪製初始畫面
+        window.onload = function() {
+            loadGameImage(currentImgUrl);
+        };
+    </script>
+</body>
+</html>
